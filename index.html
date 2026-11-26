@@ -1,0 +1,2079 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f2f4f9" />
+  <title>Admin: Svoz zásilek 26.11.2026</title>
+
+  <!-- Firebase Compat SDK (spolehlivé lokálně i na webu bez CORS problémů) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
+  <style>
+    :root {
+      --bg-base: #eef1f7;
+      --glass-bg: rgba(255, 255, 255, 0.74);
+      --glass-bg-strong: rgba(255, 255, 255, 0.88);
+      --glass-border: rgba(255, 255, 255, 0.92);
+      --glass-stroke: rgba(15, 23, 42, 0.06);
+      --shadow-card: 0 10px 30px -10px rgba(15, 23, 42, 0.09), 0 2px 6px rgba(15, 23, 42, 0.04);
+      --shadow-float: 0 24px 60px -12px rgba(15, 23, 42, 0.25), 0 4px 16px rgba(15, 23, 42, 0.08);
+
+      --text-primary: #0f172a;
+      --text-secondary: #5b6475;
+      --text-tertiary: #8c95a6;
+
+      --ios-blue: #007aff;
+      --ios-blue-soft: rgba(0, 122, 255, 0.12);
+      --ios-green: #28cd41;
+      --ios-green-dark: #15803d;
+      --ios-green-soft: rgba(40, 205, 65, 0.14);
+      --ios-red: #ff3b30;
+      --ios-red-dark: #c81e1e;
+      --ios-red-soft: rgba(255, 59, 48, 0.12);
+      --ios-orange: #ff9500;
+      --ios-orange-soft: rgba(255, 149, 0, 0.14);
+      --ios-indigo: #5856d6;
+
+      --radius-xl: 26px;
+      --radius-lg: 20px;
+      --radius-md: 15px;
+      --radius-pill: 999px;
+      --spring: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* Ambient iOS 27 Liquid Mesh Background */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      overflow: hidden;
+      background: linear-gradient(160deg, #eef2fa 0%, #f5f7fb 50%, #e9eef7 100%);
+    }
+
+    .ambient-blob {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.55;
+      pointer-events: none;
+      animation: floatBlob 18s ease-in-out infinite alternate;
+    }
+
+    .blob-1 {
+      width: 340px;
+      height: 340px;
+      top: -90px;
+      left: -80px;
+      background: radial-gradient(circle, rgba(0, 122, 255, 0.32), rgba(88, 86, 214, 0.08));
+    }
+
+    .blob-2 {
+      width: 320px;
+      height: 320px;
+      top: 28%;
+      right: -110px;
+      background: radial-gradient(circle, rgba(52, 199, 89, 0.22), rgba(0, 199, 190, 0.08));
+      animation-delay: -6s;
+    }
+
+    .blob-3 {
+      width: 360px;
+      height: 360px;
+      bottom: -110px;
+      left: 15%;
+      background: radial-gradient(circle, rgba(90, 200, 250, 0.25), rgba(0, 122, 255, 0.05));
+      animation-delay: -11s;
+    }
+
+    @keyframes floatBlob {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(24px, 32px) scale(1.08); }
+    }
+
+    /* Main Container */
+    .app-shell {
+      width: 100%;
+      max-width: 680px;
+      margin: 0 auto;
+      padding: max(18px, env(safe-area-inset-top)) 16px max(40px, env(safe-area-inset-bottom));
+    }
+
+    /* Top Dynamic Island Pill */
+    .top-pill-row {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 18px;
+    }
+
+    .dynamic-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: var(--radius-pill);
+      background: rgba(15, 23, 42, 0.86);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ios-orange);
+      box-shadow: 0 0 10px var(--ios-orange);
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .sync-dot.online {
+      background: var(--ios-green);
+      box-shadow: 0 0 10px var(--ios-green);
+    }
+
+    .sync-dot.error {
+      background: var(--ios-red);
+      box-shadow: 0 0 10px var(--ios-red);
+    }
+
+    /* Hero Header */
+    .hero-card {
+      position: relative;
+      padding: 22px 20px;
+      border-radius: var(--radius-xl);
+      background: var(--glass-bg);
+      backdrop-filter: blur(26px) saturate(180%);
+      -webkit-backdrop-filter: blur(26px) saturate(180%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      margin-bottom: 20px;
+    }
+
+    .hero-badge-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mode-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      background: var(--ios-blue-soft);
+      color: var(--ios-blue);
+    }
+
+    .mode-badge.delivery {
+      background: linear-gradient(135deg, rgba(0, 122, 255, 0.16), rgba(88, 86, 214, 0.16));
+      color: var(--ios-indigo);
+    }
+
+    .mode-badge.done {
+      background: var(--ios-green-soft);
+      color: var(--ios-green-dark);
+    }
+
+    .hero-title {
+      margin: 0;
+      font-size: clamp(23px, 5.8vw, 29px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.18;
+      color: var(--text-primary);
+    }
+
+    .hero-subtitle {
+      margin: 8px 0 0;
+      font-size: 14.5px;
+      line-height: 1.48;
+      color: var(--text-secondary);
+      font-weight: 450;
+    }
+
+    /* Progress Bar */
+    .progress-wrap {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--glass-stroke);
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+      height: 8px;
+      border-radius: var(--radius-pill);
+      background: rgba(15, 23, 42, 0.08);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: var(--radius-pill);
+      background: linear-gradient(90deg, #007aff, #5ac8fa);
+      transition: width 0.55s var(--spring);
+    }
+
+    .progress-fill.green {
+      background: linear-gradient(90deg, #28cd41, #34d399);
+    }
+
+    /* Glass List Cards (Prep Mode) */
+    .orders-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .order-card {
+      position: relative;
+      padding: 18px;
+      border-radius: var(--radius-lg);
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px) saturate(175%);
+      -webkit-backdrop-filter: blur(22px) saturate(175%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-card);
+      transition: transform 0.25s var(--spring), box-shadow 0.25s ease, opacity 0.3s ease;
+    }
+
+    .order-card.state-cancelled {
+      background: rgba(255, 245, 245, 0.72);
+      border-color: rgba(255, 59, 48, 0.22);
+    }
+
+    .order-card.state-pin {
+      background: rgba(245, 250, 255, 0.8);
+      border-color: rgba(0, 122, 255, 0.24);
+    }
+
+    .order-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .order-icon {
+      flex-shrink: 0;
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(145deg, #ffffff, #e8eef8);
+      border: 1px solid rgba(15, 23, 42, 0.06);
+      color: var(--ios-blue);
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    .order-card.state-cancelled .order-icon {
+      background: var(--ios-red-soft);
+      color: var(--ios-red);
+      border-color: rgba(255, 59, 48, 0.16);
+    }
+
+    .order-card.state-pin .order-icon {
+      background: var(--ios-blue-soft);
+      color: var(--ios-blue);
+      border-color: rgba(0, 122, 255, 0.16);
+    }
+
+    .order-title-wrap {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .order-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .order-card.state-cancelled .order-title {
+      color: #6b7280;
+    }
+
+    .status-note {
+      margin-top: 8px;
+      font-size: 13.5px;
+      line-height: 1.45;
+      font-weight: 600;
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+    }
+
+    .status-note svg {
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .status-note.red {
+      color: var(--ios-red-dark);
+    }
+
+    .status-note.blue {
+      color: var(--ios-blue);
+    }
+
+    .next-step-pill {
+      margin-top: 12px;
+      padding: 10px 13px;
+      border-radius: 13px;
+      background: rgba(0, 122, 255, 0.08);
+      border: 1px solid rgba(0, 122, 255, 0.15);
+      color: #0b57d0;
+      font-size: 13.5px;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Action Buttons inside Cards */
+    .card-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 15px;
+    }
+
+    .btn {
+      appearance: none;
+      border: none;
+      outline: none;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 14.5px;
+      font-weight: 650;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: transform 0.16s var(--spring), background 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn-red-soft {
+      background: var(--ios-red-soft);
+      color: var(--ios-red-dark);
+      border: 1px solid rgba(255, 59, 48, 0.18);
+    }
+
+    .btn-red-soft:hover {
+      background: rgba(255, 59, 48, 0.18);
+    }
+
+    .btn-red-solid {
+      background: linear-gradient(180deg, #ff4d42 0%, #e52b20 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 16px rgba(255, 59, 48, 0.28);
+    }
+
+    .btn-green-solid {
+      background: linear-gradient(180deg, #34d351 0%, #1fb43a 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 16px rgba(40, 205, 65, 0.28);
+    }
+
+    .btn-blue-solid {
+      background: linear-gradient(180deg, #1a88ff 0%, #0066eb 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 16px rgba(0, 122, 255, 0.28);
+    }
+
+    .btn-glass {
+      background: rgba(15, 23, 42, 0.06);
+      color: var(--text-primary);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+    }
+
+    .btn-glass:hover {
+      background: rgba(15, 23, 42, 0.1);
+    }
+
+    /* Close Route Primary CTA */
+    .close-route-wrap {
+      margin-top: 24px;
+    }
+
+    .btn-close-route {
+      width: 100%;
+      padding: 16px 20px;
+      border-radius: 18px;
+      font-size: 16px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #ffffff;
+      box-shadow: 0 14px 30px -8px rgba(15, 23, 42, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    }
+
+    .btn-close-route.ready {
+      background: linear-gradient(135deg, #007aff 0%, #5856d6 100%);
+      box-shadow: 0 14px 32px -8px rgba(0, 122, 255, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    /* ================= DELIVERY MODE ================= */
+    .delivery-complete-banner {
+      padding: 20px;
+      border-radius: var(--radius-xl);
+      background: linear-gradient(135deg, rgba(40, 205, 65, 0.16), rgba(52, 211, 153, 0.12));
+      border: 1px solid rgba(40, 205, 65, 0.32);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 18px;
+      box-shadow: 0 10px 26px rgba(40, 205, 65, 0.12);
+    }
+
+    .complete-icon-circle {
+      flex-shrink: 0;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #34d351, #19a834);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 16px rgba(40, 205, 65, 0.35);
+    }
+
+    .delivery-complete-banner h2 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--ios-green-dark);
+    }
+
+    .delivery-complete-banner p {
+      margin: 3px 0 0;
+      font-size: 13.5px;
+      color: #166534;
+    }
+
+    .stops-timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .stop-card {
+      border-radius: var(--radius-xl);
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      transition: all 0.3s var(--spring);
+    }
+
+    .stop-card.completed {
+      background: rgba(246, 254, 248, 0.8);
+      border-color: rgba(40, 205, 65, 0.28);
+    }
+
+    .stop-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 18px;
+      user-select: none;
+    }
+
+    .stop-card.completed .stop-header {
+      cursor: pointer;
+    }
+
+    .stop-card.completed .stop-header:active {
+      background: rgba(40, 205, 65, 0.08);
+    }
+
+    .stop-number {
+      flex-shrink: 0;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      background: linear-gradient(145deg, #007aff, #3b82f6);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(0, 122, 255, 0.28);
+    }
+
+    .stop-card.completed .stop-number {
+      background: rgba(40, 205, 65, 0.16);
+      color: var(--ios-green-dark);
+      box-shadow: none;
+    }
+
+    .stop-title-col {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .stop-name {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 750;
+      line-height: 1.3;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .stop-status-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    /* Red live dot for pending stop */
+    .status-red-dot {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--ios-red);
+      box-shadow: 0 0 0 4px rgba(255, 59, 48, 0.2);
+      animation: pulseRed 2s ease-in-out infinite;
+    }
+
+    @keyframes pulseRed {
+      0%, 100% { box-shadow: 0 0 0 4px rgba(255, 59, 48, 0.18); }
+      50% { box-shadow: 0 0 0 7px rgba(255, 59, 48, 0.06); }
+    }
+
+    /* Green checkmark for completed stop */
+    .status-green-check {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #34d351, #19a834);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 10px rgba(40, 205, 65, 0.3);
+    }
+
+    .stop-chevron {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.06);
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.3s var(--spring), background 0.2s ease;
+    }
+
+    .stop-card.expanded .stop-chevron {
+      transform: rotate(180deg);
+      background: rgba(40, 205, 65, 0.15);
+      color: var(--ios-green-dark);
+    }
+
+    /* Collapsible Grid Wrapper */
+    .stop-body-collapse {
+      display: grid;
+      grid-template-rows: 1fr;
+      transition: grid-template-rows 0.34s var(--spring);
+    }
+
+    .stop-card.completed:not(.expanded) .stop-body-collapse {
+      grid-template-rows: 0fr;
+    }
+
+    .stop-body-inner {
+      overflow: hidden;
+    }
+
+    .stop-content {
+      padding: 0 18px 18px;
+      border-top: 1px solid var(--glass-stroke);
+    }
+
+    .parcel-count-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--text-secondary);
+    }
+
+    .parcel-count-pill {
+      padding: 4px 11px;
+      border-radius: var(--radius-pill);
+      background: var(--ios-blue-soft);
+      color: var(--ios-blue);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .delivery-orders-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .delivery-order-item {
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(241, 245, 251, 0.85);
+      border: 1px solid rgba(15, 23, 42, 0.06);
+    }
+
+    .delivery-order-title {
+      font-size: 15px;
+      font-weight: 750;
+      color: var(--text-primary);
+      margin: 0 0 10px;
+      line-height: 1.35;
+    }
+
+    .delivery-order-num {
+      display: inline-block;
+      margin-bottom: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ios-indigo);
+      background: rgba(88, 86, 214, 0.11);
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pin-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 13px;
+      border-radius: 13px;
+      background: #ffffff;
+      border: 1.5px solid rgba(0, 122, 255, 0.24);
+      margin-bottom: 10px;
+      box-shadow: 0 3px 10px rgba(0, 122, 255, 0.06);
+    }
+
+    .pin-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-tertiary);
+    }
+
+    .pin-value {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: var(--ios-blue);
+      font-variant-numeric: tabular-nums;
+      word-break: break-all;
+    }
+
+    .btn-copy-pin {
+      border: none;
+      background: var(--ios-blue-soft);
+      color: var(--ios-blue);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+
+    .btn-copy-pin:active {
+      transform: scale(0.94);
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    @media (max-width: 380px) {
+      .meta-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .meta-cell {
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid rgba(15, 23, 42, 0.05);
+      border-radius: 12px;
+      padding: 8px 11px;
+    }
+
+    .meta-key {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-tertiary);
+      margin-bottom: 2px;
+    }
+
+    .meta-val {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .meta-val.cod-cash {
+      color: #c2410c;
+    }
+
+    .meta-val.cod-paid {
+      color: var(--ios-green-dark);
+    }
+
+    .stop-done-btn-wrap {
+      margin-top: 14px;
+    }
+
+    .btn-stop-done {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 15px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    /* ================= iOS 27 MODALS ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(15, 23, 42, 0.42);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.24s ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 400px;
+      padding: 24px 20px 20px;
+      border-radius: 28px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(32px) saturate(200%);
+      -webkit-backdrop-filter: blur(32px) saturate(200%);
+      border: 1px solid rgba(255, 255, 255, 0.96);
+      box-shadow: var(--shadow-float);
+      transform: scale(0.92) translateY(16px);
+      transition: transform 0.3s var(--spring);
+      text-align: center;
+    }
+
+    .modal-backdrop.open .modal-sheet {
+      transform: scale(1) translateY(0);
+    }
+
+    .modal-icon-badge {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      margin: 0 auto 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-icon-badge.red {
+      background: var(--ios-red-soft);
+      color: var(--ios-red);
+    }
+
+    .modal-icon-badge.blue {
+      background: var(--ios-blue-soft);
+      color: var(--ios-blue);
+    }
+
+    .modal-icon-badge.green {
+      background: var(--ios-green-soft);
+      color: var(--ios-green-dark);
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .modal-text {
+      margin: 9px 0 18px;
+      font-size: 14.5px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .modal-input {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 15px;
+      border: 1.5px solid rgba(15, 23, 42, 0.14);
+      background: rgba(248, 250, 252, 0.95);
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 650;
+      color: var(--text-primary);
+      text-align: center;
+      outline: none;
+      margin-bottom: 16px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .modal-input:focus {
+      border-color: var(--ios-blue);
+      box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.15);
+      background: #ffffff;
+    }
+
+    .modal-btn-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .modal-btn-row .btn {
+      flex: 1;
+      padding: 13px 14px;
+    }
+
+    .modal-btn-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .choice-btn {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 16px;
+      border: 1.5px solid rgba(0, 122, 255, 0.22);
+      background: rgba(0, 122, 255, 0.06);
+      color: var(--text-primary);
+      font-family: inherit;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: transform 0.16s var(--spring), background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .choice-btn:hover {
+      background: rgba(0, 122, 255, 0.12);
+      border-color: var(--ios-blue);
+    }
+
+    .choice-btn:active {
+      transform: scale(0.97);
+    }
+
+    .choice-num {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--ios-blue);
+      font-variant-numeric: tabular-nums;
+      display: block;
+    }
+
+    .choice-loc {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      display: block;
+      margin-top: 2px;
+    }
+
+    /* ================= iPHONE SLIDE-TO-CONFIRM ================= */
+    .slide-confirm-wrap {
+      margin-bottom: 12px;
+    }
+
+    .slide-track {
+      position: relative;
+      width: 100%;
+      height: 62px;
+      border-radius: var(--radius-pill);
+      background: linear-gradient(180deg, #161b24 0%, #242c3b 100%);
+      padding: 5px;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.45), 0 6px 18px rgba(15, 23, 42, 0.18);
+    }
+
+    .slide-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 57px;
+      border-radius: var(--radius-pill);
+      background: linear-gradient(90deg, #1fb43a 0%, #34d351 100%);
+      opacity: 0.92;
+      pointer-events: none;
+    }
+
+    .slide-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-left: 44px;
+      font-size: 14.5px;
+      font-weight: 650;
+      letter-spacing: 0.01em;
+      pointer-events: none;
+      background: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.45) 0%,
+        rgba(255, 255, 255, 0.98) 50%,
+        rgba(255, 255, 255, 0.45) 100%
+      );
+      background-size: 200% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: shimmerText 2.4s linear infinite;
+    }
+
+    @keyframes shimmerText {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .slide-thumb {
+      position: relative;
+      z-index: 2;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #ffffff 0%, #eef2f7 100%);
+      color: #16a34a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 #ffffff;
+      touch-action: none;
+    }
+
+    .slide-thumb:active {
+      cursor: grabbing;
+    }
+
+    .slide-thumb.spring-back {
+      transition: transform 0.35s var(--spring);
+    }
+
+    .slide-fill.spring-back {
+      transition: width 0.35s var(--spring);
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: max(22px, env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(20px);
+      z-index: 2000;
+      padding: 12px 18px;
+      border-radius: var(--radius-pill);
+      background: rgba(15, 23, 42, 0.9);
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 600;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.28);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.24s ease, transform 0.3s var(--spring);
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast.error {
+      background: rgba(200, 30, 30, 0.94);
+    }
+
+    /* Loading Skeleton */
+    .loading-card {
+      padding: 40px 20px;
+      text-align: center;
+      border-radius: var(--radius-xl);
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px);
+      border: 1px solid var(--glass-border);
+      color: var(--text-secondary);
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+
+    .spinner {
+      width: 28px;
+      height: 28px;
+      border: 3px solid rgba(0, 122, 255, 0.2);
+      border-top-color: var(--ios-blue);
+      border-radius: 50%;
+      margin: 0 auto 12px;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-bg">
+    <div class="ambient-blob blob-1"></div>
+    <div class="ambient-blob blob-2"></div>
+    <div class="ambient-blob blob-3"></div>
+  </div>
+
+  <main class="app-shell">
+    <!-- Dynamic Island Status -->
+    <div class="top-pill-row">
+      <div class="dynamic-pill">
+        <span id="syncDot" class="sync-dot"></span>
+        <span id="syncText">Připojování k Firebase…</span>
+      </div>
+    </div>
+
+    <!-- Header Card -->
+    <header class="hero-card">
+      <div class="hero-badge-row">
+        <span id="modeBadge" class="mode-badge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          <span id="modeBadgeText">Příprava svozu</span>
+        </span>
+      </div>
+      <h1 class="hero-title">Admin: Svoz zásilek 26.11.2026</h1>
+      <p id="heroSubtitle" class="hero-subtitle">Zadejte vyzvedávací údaje k zásilkám a následně uzavřete trasu.</p>
+
+      <div id="progressWrap" class="progress-wrap hidden">
+        <div class="progress-meta">
+          <span id="progressLabel">Připraveno zásilek</span>
+          <span id="progressCounter">0 / 7</span>
+        </div>
+        <div class="progress-track">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Dynamic App Content -->
+    <section id="appContent">
+      <div class="loading-card">
+        <div class="spinner"></div>
+        Načítám data svozu z databáze…
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL 1: Zrušení zásilky -->
+  <div id="cancelModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-icon-badge red">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </div>
+      <h2 class="modal-title">Opravdu?</h2>
+      <p class="modal-text">Opravdu zrušit tuto zásilku z dnešního svozu? Tuto operaci provést výhradně poté, kdy dopravce balík nedodá!</p>
+      <div class="modal-btn-row">
+        <button type="button" id="cancelConfirmBtn" class="btn btn-red-solid">Potvrdit</button>
+        <button type="button" id="cancelBackBtn" class="btn btn-green-solid">Vrátit se</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Výběr čísla objednávky (pouze pro XXX zásilku) -->
+  <div id="orderNumModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-icon-badge blue">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+      </div>
+      <h2 class="modal-title">Vyberte číslo objednávky:</h2>
+      <p class="modal-text">Vyberte prosím správné číslo objednávky, která bude doručena:</p>
+      <div class="modal-btn-col">
+        <button type="button" class="choice-btn" data-order-num="1071 341 464" data-loc="Olomouc - Šmeralova (Kolej B. Václavka)">
+          <span>
+            <span class="choice-num">1071 341 464</span>
+            <span class="choice-loc">Olomouc - Šmeralova (Kolej B. Václavka)</span>
+          </span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#007aff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button type="button" class="choice-btn" data-order-num="1071 041 713" data-loc="AB - Olomouc, Galerie Šantovka">
+          <span>
+            <span class="choice-num">1071 041 713</span>
+            <span class="choice-loc">AB - Olomouc, Galerie Šantovka</span>
+          </span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#007aff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button type="button" id="orderNumCloseBtn" class="btn btn-glass" style="margin-top:4px;">Zavřít</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Zadání PINu -->
+  <div id="pinModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-icon-badge blue">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </div>
+      <h2 class="modal-title">Zadejte PIN:</h2>
+      <p class="modal-text">Zadejte PIN pro vyzvednutí zásilky:</p>
+      <input type="text" id="pinInput" class="modal-input" placeholder="Vložte nebo napište PIN…" autocomplete="off" />
+      <div class="modal-btn-row">
+        <button type="button" id="pinCloseBtn" class="btn btn-glass">Zavřít</button>
+        <button type="button" id="pinSaveBtn" class="btn btn-blue-solid hidden">Uložit</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Uzavření logistické trasy -->
+  <div id="closeRouteModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-icon-badge blue">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </div>
+      <h2 class="modal-title">Potvrdit?</h2>
+      <p class="modal-text">Po uzavření logistické trasy již není možné měnit údaje. Opravdu?</p>
+      <div class="modal-btn-row">
+        <button type="button" id="closeRouteCancelBtn" class="btn btn-glass">Zrušit</button>
+        <button type="button" id="closeRouteConfirmBtn" class="btn btn-blue-solid">Uzavřít log. trasu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: Potvrzení vyřízení výdejního místa (iPhone Slide-to-Confirm) -->
+  <div id="stopConfirmModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-icon-badge green">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      </div>
+      <h2 class="modal-title">Opravdu?</h2>
+      <p class="modal-text">Potvrďte pouze pokud je dané výdejní místo vyřízené.</p>
+
+      <div class="slide-confirm-wrap">
+        <div id="slideTrack" class="slide-track">
+          <div id="slideFill" class="slide-fill"></div>
+          <div id="slideLabel" class="slide-label">Přetáhněte do prava</div>
+          <div id="slideThumb" class="slide-thumb" aria-label="Potvrdit přetažením doprava">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" id="stopCancelBtn" class="btn btn-glass" style="width:100%;">Zrušit</button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // =========================================================================
+    // 1. FIREBASE KONFIGURACE
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyC9Wb94dwLcPIsQhszyiQgMyehFgMINQ_I",
+      authDomain: "objednavky-2611.firebaseapp.com",
+      databaseURL: "https://objednavky-2611-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "objednavky-2611",
+      storageBucket: "objednavky-2611.firebasestorage.app",
+      messagingSenderId: "749435774406",
+      appId: "1:749435774406:web:1fd8a06cdceeb5a3b83ec7"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const rootRef = db.ref("svoz_26112026");
+
+    // =========================================================================
+    // 2. KONSTANTY A VÝCHOZÍ STRUKTURA DATABÁZE
+    // =========================================================================
+    const ROUTE_LOCATIONS = [
+      { key: "loc_1", name: "Olomouc - Šmeralova (Kolej B. Václavka)" },
+      { key: "loc_2", name: "AB - Olomouc, Galerie Šantovka" },
+      { key: "loc_3", name: "Česká Pošta (PPL), Olomouc OC Šantovka" },
+      { key: "loc_4", name: "Balíkovna Pošta Charváty" },
+      { key: "loc_5", name: "Balíkovna Potraviny Charváty" },
+      { key: "loc_6", name: "Čertoryje 210" },
+      { key: "loc_7", name: "DM Distribution" }
+    ];
+
+    const INITIAL_DATA = {
+      initialized: true,
+      routeClosed: false,
+      allCompleted: false,
+      completedLocations: {},
+      orders: {
+        ord_1: {
+          id: "ord_1",
+          orderIndex: 1,
+          title: "DATART: 5x napájecí kabely (hl.)",
+          name: "Jiří Hopluch",
+          cod: "Uhrazeno",
+          location: "Balíkovna Pošta Charváty",
+          isSpecialXXX: false,
+          orderNumber: "",
+          status: "default",
+          pin: ""
+        },
+        ord_2: {
+          id: "ord_2",
+          orderIndex: 2,
+          title: "Datart: kabel mDP, napájecí kabely (via Alena)",
+          name: "Lucie Kopřivová",
+          cod: "328 Kč",
+          location: "DM Distribution",
+          isSpecialXXX: false,
+          orderNumber: "",
+          status: "default",
+          pin: ""
+        },
+        ord_3: {
+          id: "ord_3",
+          orderIndex: 3,
+          title: "Alza: datové kabely SATA (na víkend)",
+          name: "Stanislav Rusovský",
+          cod: "188 Kč",
+          location: "",
+          isSpecialXXX: true,
+          orderNumber: "",
+          status: "default",
+          pin: ""
+        },
+        ord_4: {
+          id: "ord_4",
+          orderIndex: 4,
+          title: "DATART: 4x napájecí kabely (hl.)",
+          name: "Vladimír Tuček",
+          cod: "Uhrazeno",
+          location: "Čertoryje 210",
+          isSpecialXXX: false,
+          orderNumber: "",
+          status: "default",
+          pin: ""
+        },
+        ord_5: {
+          id: "ord_5",
+          orderIndex: 5,
+          title: "Datart: 1 kabel iec",
+          name: "Adam Rudolfský",
+          cod: "Uhrazeno",
+          location: "Čertoryje 210",
+          isSpecialXXX: false,
+          orderNumber: "",
+          status: "default",
+          pin: ""
+        },
+        ord_6: {
+          id: "ord_6",
+          orderIndex: 6,
+          title: "Alza: 1 kabel iec",
+          name: "Stanislav Rusovský",
+          cod: "Uhrazeno",
+          location: "Balíkovna Potraviny Charváty",
+          isSpecialXXX: false,
+          orderNumber: "",
+          status: "default",
+          pin: ""
+        },
+        ord_7: {
+          id: "ord_7",
+          orderIndex: 7,
+          title: "Alza: druhý 1 kabel iec 0,5m",
+          name: "Stanislav Rusovský",
+          cod: "Uhrazeno",
+          location: "Česká Pošta (PPL), Olomouc OC Šantovka",
+          isSpecialXXX: false,
+          orderNumber: "",
+          status: "default",
+          pin: ""
+        }
+      }
+    };
+
+    // =========================================================================
+    // 3. STAV APLIKACE
+    // =========================================================================
+    let currentData = null;
+    let activeOrderId = null;
+    let pendingOrderNum = null;
+    let pendingOrderLoc = null;
+    let activeStopKey = null;
+    const expandedCompletedStops = new Set();
+
+    // DOM prvky
+    const syncDot = document.getElementById("syncDot");
+    const syncText = document.getElementById("syncText");
+    const modeBadge = document.getElementById("modeBadge");
+    const modeBadgeText = document.getElementById("modeBadgeText");
+    const heroSubtitle = document.getElementById("heroSubtitle");
+    const progressWrap = document.getElementById("progressWrap");
+    const progressLabel = document.getElementById("progressLabel");
+    const progressCounter = document.getElementById("progressCounter");
+    const progressFill = document.getElementById("progressFill");
+    const appContent = document.getElementById("appContent");
+
+    // Modaly
+    const cancelModal = document.getElementById("cancelModal");
+    const orderNumModal = document.getElementById("orderNumModal");
+    const pinModal = document.getElementById("pinModal");
+    const closeRouteModal = document.getElementById("closeRouteModal");
+    const stopConfirmModal = document.getElementById("stopConfirmModal");
+    const pinInput = document.getElementById("pinInput");
+    const pinSaveBtn = document.getElementById("pinSaveBtn");
+
+    // =========================================================================
+    // 4. POMOCNÉ FUNKCE
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    let toastTimer = null;
+    function showToast(message, isError = false) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.classList.toggle("error", isError);
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 3200);
+    }
+
+    function openModal(modalEl) {
+      modalEl.classList.add("open");
+    }
+
+    function closeModal(modalEl) {
+      modalEl.classList.remove("open");
+    }
+
+    function getSortedOrders(ordersObj) {
+      if (!ordersObj) return [];
+      return Object.values(ordersObj).sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+    }
+
+    function buildActiveRouteStops(data) {
+      const orders = getSortedOrders(data.orders);
+      const activeOrders = orders.filter(o => o.status === "pin_added");
+      const stops = [];
+
+      ROUTE_LOCATIONS.forEach(loc => {
+        const locOrders = activeOrders.filter(o => o.location === loc.name);
+        if (locOrders.length > 0) {
+          stops.push({
+            key: loc.key,
+            name: loc.name,
+            orders: locOrders,
+            completed: Boolean(data.completedLocations && data.completedLocations[loc.key])
+          });
+        }
+      });
+
+      return stops;
+    }
+
+    // =========================================================================
+    // 5. INICIALIZACE DATABÁZE (POUZE POKUD JE PRÁZDNÁ) A LIVE SYNC
+    // =========================================================================
+    db.ref(".info/connected").on("value", snap => {
+      if (snap.val() === true) {
+        syncDot.className = "sync-dot online";
+        syncText.textContent = "Synchronizováno";
+      } else {
+        syncDot.className = "sync-dot";
+        syncText.textContent = "Připojování k Firebase…";
+      }
+    });
+
+    async function initDatabaseAndListen() {
+      try {
+        const snapshot = await rootRef.once("value");
+        if (!snapshot.exists() || !snapshot.child("orders").exists()) {
+          await rootRef.set(INITIAL_DATA);
+        }
+
+        rootRef.on("value", snap => {
+          currentData = snap.val();
+          if (currentData && currentData.orders) {
+            renderApp();
+          }
+        }, err => {
+          console.error("Firebase read error:", err);
+          syncDot.className = "sync-dot error";
+          syncText.textContent = "Chyba připojení k databázi";
+          showToast("Chyba čtení z Firebase databáze.", true);
+        });
+      } catch (err) {
+        console.error("Firebase init error:", err);
+        syncDot.className = "sync-dot error";
+        syncText.textContent = "Chyba inicializace databáze";
+        appContent.innerHTML = `<div class="loading-card" style="color:#c81e1e;">Nepodařilo se připojit k Firebase Realtime Database.<br><small>${escapeHtml(err.message)}</small></div>`;
+      }
+    }
+
+    // =========================================================================
+    // 6. VYKRESLOVÁNÍ ROZHRANÍ
+    // =========================================================================
+    function renderApp() {
+      if (!currentData) return;
+
+      if (currentData.routeClosed) {
+        renderDeliveryMode(currentData);
+      } else {
+        renderPrepMode(currentData);
+      }
+    }
+
+    function renderPrepMode(data) {
+      const orders = getSortedOrders(data.orders);
+      const processedCount = orders.filter(o => o.status !== "default").length;
+      const allReady = orders.length > 0 && processedCount === orders.length;
+
+      modeBadge.className = "mode-badge";
+      modeBadgeText.textContent = "Příprava svozu";
+      heroSubtitle.textContent = "Zadejte vyzvedávací údaje k zásilkám a následně uzavřete trasu.";
+
+      progressWrap.classList.remove("hidden");
+      progressLabel.textContent = "Zpracováno zásilek";
+      progressCounter.textContent = `${processedCount} / ${orders.length}`;
+      progressFill.className = allReady ? "progress-fill green" : "progress-fill";
+      progressFill.style.width = `${orders.length ? Math.round((processedCount / orders.length) * 100) : 0}%`;
+
+      const cardsHtml = orders.map(order => {
+        const isCancelled = order.status === "cancelled";
+        const isPinAdded = order.status === "pin_added";
+        const cardStateClass = isCancelled ? "state-cancelled" : (isPinAdded ? "state-pin" : "");
+
+        let iconSvg = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>`;
+        if (isCancelled) {
+          iconSvg = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`;
+        } else if (isPinAdded) {
+          iconSvg = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+        }
+
+        let bodyHtml = "";
+        if (order.status === "default") {
+          bodyHtml = `
+            <div class="card-actions">
+              <button type="button" class="btn btn-red-soft js-cancel-order" data-id="${escapeHtml(order.id)}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                Zrušit
+              </button>
+              <button type="button" class="btn btn-blue-solid js-add-pin" data-id="${escapeHtml(order.id)}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                Přidat PIN
+              </button>
+            </div>
+          `;
+        } else if (isCancelled) {
+          bodyHtml = `
+            <div class="status-note red">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <span>Zrušeno - odloženo, objednávka nebyla dopravcem doručena včas.</span>
+            </div>
+          `;
+        } else if (isPinAdded) {
+          bodyHtml = `
+            <div class="status-note blue">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              <span>Objednávka se připravuje k doručení</span>
+            </div>
+            <div class="next-step-pill">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+              <span>Následuje: Doručení dnes 26.11.2026</span>
+            </div>
+          `;
+        }
+
+        return `
+          <article class="order-card ${cardStateClass}">
+            <div class="order-head">
+              <div class="order-icon">${iconSvg}</div>
+              <div class="order-title-wrap">
+                <h2 class="order-title">${escapeHtml(order.title)}</h2>
+              </div>
+            </div>
+            ${bodyHtml}
+          </article>
+        `;
+      }).join("");
+
+      appContent.innerHTML = `
+        <div class="orders-stack">
+          ${cardsHtml}
+        </div>
+        <div class="close-route-wrap">
+          <button type="button" id="openCloseRouteBtn" class="btn btn-close-route ${allReady ? "ready" : ""}">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            Uzavřít logistickou trasu
+          </button>
+        </div>
+      `;
+    }
+
+    function renderDeliveryMode(data) {
+      const stops = buildActiveRouteStops(data);
+      const completedCount = stops.filter(s => s.completed).length;
+      const isAllDone = Boolean(data.allCompleted) || (stops.length > 0 && completedCount === stops.length);
+
+      modeBadge.className = isAllDone ? "mode-badge done" : "mode-badge delivery";
+      modeBadgeText.textContent = isAllDone ? "Svoz dokončen" : "Doručovací režim";
+      heroSubtitle.textContent = isAllDone
+        ? "Všechna výdejní místa na dnešní trase jsou úspěšně vyřízena."
+        : "Postupujte chronologicky dle naplánovaných zastávek a po vyzvednutí potvrďte každé místo.";
+
+      progressWrap.classList.remove("hidden");
+      progressLabel.textContent = "Vyřízeno zastávek";
+      progressCounter.textContent = `${completedCount} / ${stops.length}`;
+      progressFill.className = isAllDone ? "progress-fill green" : "progress-fill";
+      progressFill.style.width = `${stops.length ? Math.round((completedCount / stops.length) * 100) : 100}%`;
+
+      let bannerHtml = "";
+      if (isAllDone) {
+        bannerHtml = `
+          <div class="delivery-complete-banner">
+            <div class="complete-icon-circle">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <div>
+              <h2>Vše kompletně vyřízeno</h2>
+              <p>Stav dokončení byl úspěšně zapsán.</p>
+            </div>
+          </div>
+        `;
+      }
+
+      if (stops.length === 0) {
+        appContent.innerHTML = `
+          ${bannerHtml}
+          <div class="loading-card">
+            Všechny zásilky z dnešního svozu byly stornovány. Na trase nejsou žádné zastávky.
+          </div>
+        `;
+        return;
+      }
+
+      const stopsHtml = stops.map((stop, idx) => {
+        const stopNum = idx + 1;
+        const isCompleted = stop.completed;
+        const isExpanded = isCompleted && expandedCompletedStops.has(stop.key);
+
+        const ordersHtml = stop.orders.map(order => {
+          const isPaid = order.cod.toLowerCase() === "uhrazeno";
+          const orderNumBadge = order.orderNumber
+            ? `<div class="delivery-order-num">Č. objednávky: ${escapeHtml(order.orderNumber)}</div>`
+            : "";
+
+          return `
+            <div class="delivery-order-item">
+              <h3 class="delivery-order-title">${escapeHtml(order.title)}</h3>
+              ${orderNumBadge}
+              <div class="pin-box">
+                <div>
+                  <div class="pin-label">PIN pro vyzvednutí</div>
+                  <div class="pin-value">${escapeHtml(order.pin)}</div>
+                </div>
+                <button type="button" class="btn-copy-pin js-copy-pin" data-pin="${escapeHtml(order.pin)}">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  Kopírovat
+                </button>
+              </div>
+              <div class="meta-grid">
+                <div class="meta-cell">
+                  <div class="meta-key">Jméno</div>
+                  <div class="meta-val">${escapeHtml(order.name)}</div>
+                </div>
+                <div class="meta-cell">
+                  <div class="meta-key">Dobírka</div>
+                  <div class="meta-val ${isPaid ? "cod-paid" : "cod-cash"}">${escapeHtml(order.cod)}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        const statusRightHtml = isCompleted
+          ? `
+            <span class="status-green-check" title="Vyřízeno">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+            <span class="stop-chevron" title="Rozbalit / Sbalit detail">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </span>
+          `
+          : `<span class="status-red-dot" title="Čeká na vyřízení"></span>`;
+
+        const doneButtonHtml = isCompleted
+          ? ""
+          : `
+            <div class="stop-done-btn-wrap">
+              <button type="button" class="btn btn-green-solid btn-stop-done js-mark-stop-done" data-stop-key="${escapeHtml(stop.key)}">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                Vyřízeno
+              </button>
+            </div>
+          `;
+
+        return `
+          <article class="stop-card ${isCompleted ? "completed" : ""} ${isExpanded ? "expanded" : ""}" data-stop-card="${escapeHtml(stop.key)}">
+            <div class="stop-header ${isCompleted ? "js-toggle-stop" : ""}" data-stop-key="${escapeHtml(stop.key)}">
+              <div class="stop-number">${stopNum}</div>
+              <div class="stop-title-col">
+                <h2 class="stop-name">${escapeHtml(stop.name)}</h2>
+              </div>
+              <div class="stop-status-right">
+                ${statusRightHtml}
+              </div>
+            </div>
+
+            <div class="stop-body-collapse">
+              <div class="stop-body-inner">
+                <div class="stop-content">
+                  <div class="parcel-count-row">
+                    <span>Počet balíků:</span>
+                    <span class="parcel-count-pill">${stop.orders.length}</span>
+                  </div>
+                  <div class="delivery-orders-list">
+                    ${ordersHtml}
+                  </div>
+                  ${doneButtonHtml}
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      appContent.innerHTML = `
+        ${bannerHtml}
+        <div class="stops-timeline">
+          ${stopsHtml}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. UDÁLOSTI A INTERAKCE (DELEGACE)
+    // =========================================================================
+    appContent.addEventListener("click", async e => {
+      // 1) Tlačítko Zrušit zásilku
+      const cancelBtn = e.target.closest(".js-cancel-order");
+      if (cancelBtn) {
+        activeOrderId = cancelBtn.dataset.id;
+        openModal(cancelModal);
+        return;
+      }
+
+      // 2) Tlačítko Přidat PIN
+      const addPinBtn = e.target.closest(".js-add-pin");
+      if (addPinBtn) {
+        activeOrderId = addPinBtn.dataset.id;
+        pendingOrderNum = null;
+        pendingOrderLoc = null;
+        const order = currentData?.orders?.[activeOrderId];
+        if (!order) return;
+
+        if (order.isSpecialXXX) {
+          openModal(orderNumModal);
+        } else {
+          openPinModal();
+        }
+        return;
+      }
+
+      // 3) Tlačítko Uzavřít logistickou trasu
+      const closeRouteBtn = e.target.closest("#openCloseRouteBtn");
+      if (closeRouteBtn) {
+        openModal(closeRouteModal);
+        return;
+      }
+
+      // 4) Tlačítko Vyřízeno u výdejního místa
+      const markDoneBtn = e.target.closest(".js-mark-stop-done");
+      if (markDoneBtn) {
+        activeStopKey = markDoneBtn.dataset.stopKey;
+        resetSlider();
+        openModal(stopConfirmModal);
+        return;
+      }
+
+      // 5) Rozbalení/sbalení vyřízeného výdejního místa (funguje jen s fajfkou)
+      const toggleHeader = e.target.closest(".js-toggle-stop");
+      if (toggleHeader) {
+        const key = toggleHeader.dataset.stopKey;
+        const card = toggleHeader.closest(".stop-card");
+        if (expandedCompletedStops.has(key)) {
+          expandedCompletedStops.delete(key);
+          card.classList.remove("expanded");
+        } else {
+          expandedCompletedStops.add(key);
+          card.classList.add("expanded");
+        }
+        return;
+      }
+
+      // 6) Kopírování PINu do schránky
+      const copyBtn = e.target.closest(".js-copy-pin");
+      if (copyBtn) {
+        const pin = copyBtn.dataset.pin;
+        try {
+          await navigator.clipboard.writeText(pin);
+          showToast(`PIN „${pin}“ zkopírován`);
+        } catch {
+          showToast("PIN nelze automaticky zkopírovat", true);
+        }
+      }
+    });
+
+    // --- Modal: Zrušení zásilky ---
+    document.getElementById("cancelBackBtn").addEventListener("click", () => {
+      activeOrderId = null;
+      closeModal(cancelModal);
+    });
+
+    document.getElementById("cancelConfirmBtn").addEventListener("click", async () => {
+      if (!activeOrderId) return;
+      const id = activeOrderId;
+      activeOrderId = null;
+      closeModal(cancelModal);
+
+      try {
+        await rootRef.child(`orders/${id}`).update({
+          status: "cancelled",
+          pin: ""
+        });
+        showToast("Zásilka byla označena jako zrušená.");
+      } catch (err) {
+        console.error(err);
+        showToast("Chyba při ukládání do databáze.", true);
+      }
+    });
+
+    // --- Modal: Výběr čísla objednávky (XXX) ---
+    orderNumModal.querySelectorAll(".choice-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        pendingOrderNum = btn.dataset.orderNum;
+        pendingOrderLoc = btn.dataset.loc;
+        closeModal(orderNumModal);
+        openPinModal();
+      });
+    });
+
+    document.getElementById("orderNumCloseBtn").addEventListener("click", () => {
+      activeOrderId = null;
+      pendingOrderNum = null;
+      pendingOrderLoc = null;
+      closeModal(orderNumModal);
+    });
+
+    // --- Modal: Zadání PINu ---
+    function openPinModal() {
+      pinInput.value = "";
+      pinSaveBtn.classList.add("hidden");
+      openModal(pinModal);
+      setTimeout(() => pinInput.focus(), 180);
+    }
+
+    pinInput.addEventListener("input", () => {
+      if (pinInput.value.trim().length > 0) {
+        pinSaveBtn.classList.remove("hidden");
+      } else {
+        pinSaveBtn.classList.add("hidden");
+      }
+    });
+
+    pinInput.addEventListener("keydown", e => {
+      if (e.key === "Enter" && pinInput.value.trim().length > 0) {
+        pinSaveBtn.click();
+      }
+    });
+
+    document.getElementById("pinCloseBtn").addEventListener("click", () => {
+      activeOrderId = null;
+      pendingOrderNum = null;
+      pendingOrderLoc = null;
+      closeModal(pinModal);
+    });
+
+    pinSaveBtn.addEventListener("click", async () => {
+      const pinValue = pinInput.value.trim();
+      if (!activeOrderId || pinValue.length === 0) return;
+
+      const id = activeOrderId;
+      const updates = {
+        pin: pinValue,
+        status: "pin_added"
+      };
+
+      if (pendingOrderNum && pendingOrderLoc) {
+        updates.orderNumber = pendingOrderNum;
+        updates.location = pendingOrderLoc;
+      }
+
+      activeOrderId = null;
+      pendingOrderNum = null;
+      pendingOrderLoc = null;
+      closeModal(pinModal);
+
+      try {
+        await rootRef.child(`orders/${id}`).update(updates);
+        showToast("PIN byl úspěšně uložen.");
+      } catch (err) {
+        console.error(err);
+        showToast("Chyba při ukládání PINu.", true);
+      }
+    });
+
+    // --- Modal: Uzavření logistické trasy ---
+    document.getElementById("closeRouteCancelBtn").addEventListener("click", () => {
+      closeModal(closeRouteModal);
+    });
+
+    document.getElementById("closeRouteConfirmBtn").addEventListener("click", async () => {
+      if (!currentData || !currentData.orders) return;
+      const orders = getSortedOrders(currentData.orders);
+      const pendingOrders = orders.filter(o => o.status === "default");
+
+      if (pendingOrders.length > 0) {
+        closeModal(closeRouteModal);
+        showToast(`Nelze uzavřít! Zbývá vyřídit ${pendingOrders.length} zásilek (zadat PIN nebo zrušit).`, true);
+        return;
+      }
+
+      closeModal(closeRouteModal);
+
+      const activeStops = buildActiveRouteStops(currentData);
+      const updatePayload = {
+        routeClosed: true,
+        allCompleted: activeStops.length === 0
+      };
+
+      try {
+        await rootRef.update(updatePayload);
+        showToast("Logistická trasa uzavřena. Přepnuto do doručovacího režimu.");
+      } catch (err) {
+        console.error(err);
+        showToast("Nepodařilo se uzavřít trasu.", true);
+      }
+    });
+
+    // =========================================================================
+    // 8. iPHONE SLIDE-TO-CONFIRM PRO POTVRZENÍ VÝDEJNÍHO MÍSTA
+    // =========================================================================
+    const slideTrack = document.getElementById("slideTrack");
+    const slideThumb = document.getElementById("slideThumb");
+    const slideFill = document.getElementById("slideFill");
+    const slideLabel = document.getElementById("slideLabel");
+
+    let isSliding = false;
+    let startClientX = 0;
+    let maxTravel = 0;
+    let currentX = 0;
+    let sliderConfirmed = false;
+
+    function resetSlider() {
+      isSliding = false;
+      sliderConfirmed = false;
+      currentX = 0;
+      slideThumb.classList.remove("spring-back");
+      slideFill.classList.remove("spring-back");
+      slideThumb.style.transform = "translateX(0px)";
+      slideFill.style.width = "57px";
+      slideLabel.style.opacity = "1";
+    }
+
+    document.getElementById("stopCancelBtn").addEventListener("click", () => {
+      activeStopKey = null;
+      closeModal(stopConfirmModal);
+    });
+
+    slideThumb.addEventListener("pointerdown", e => {
+      if (sliderConfirmed) return;
+      isSliding = true;
+      slideThumb.setPointerCapture(e.pointerId);
+      slideThumb.classList.remove("spring-back");
+      slideFill.classList.remove("spring-back");
+
+      startClientX = e.clientX - currentX;
+      // padding 5px vlevo + 5px vpravo = 10px
+      maxTravel = Math.max(1, slideTrack.clientWidth - slideThumb.offsetWidth - 10);
+    });
+
+    slideThumb.addEventListener("pointermove", e => {
+      if (!isSliding || sliderConfirmed) return;
+      const rawX = e.clientX - startClientX;
+      currentX = Math.max(0, Math.min(rawX, maxTravel));
+
+      slideThumb.style.transform = `translateX(${currentX}px)`;
+      slideFill.style.width = `${currentX + 57}px`;
+
+      const progress = currentX / maxTravel;
+      slideLabel.style.opacity = String(Math.max(0, 1 - progress * 1.6));
+
+      if (progress >= 0.88) {
+        sliderConfirmed = true;
+        isSliding = false;
+        currentX = maxTravel;
+        slideThumb.style.transform = `translateX(${maxTravel}px)`;
+        slideFill.style.width = `${slideTrack.clientWidth}px`;
+        slideLabel.style.opacity = "0";
+        if (navigator.vibrate) navigator.vibrate(25);
+        completeActiveStop();
+      }
+    });
+
+    function handleSlideRelease() {
+      if (!isSliding || sliderConfirmed) return;
+      isSliding = false;
+      slideThumb.classList.add("spring-back");
+      slideFill.classList.add("spring-back");
+      currentX = 0;
+      slideThumb.style.transform = "translateX(0px)";
+      slideFill.style.width = "57px";
+      slideLabel.style.opacity = "1";
+    }
+
+    slideThumb.addEventListener("pointerup", handleSlideRelease);
+    slideThumb.addEventListener("pointercancel", handleSlideRelease);
+
+    async function completeActiveStop() {
+      const stopKey = activeStopKey;
+      activeStopKey = null;
+
+      setTimeout(() => {
+        closeModal(stopConfirmModal);
+      }, 150);
+
+      if (!stopKey || !currentData) return;
+
+      // Nově vyřízené místo se zobrazí sbalené (zmenšené)
+      expandedCompletedStops.delete(stopKey);
+
+      const stops = buildActiveRouteStops(currentData);
+      const allWillBeDone = stops.every(s => s.key === stopKey || s.completed);
+
+      const updates = {};
+      updates[`completedLocations/${stopKey}`] = true;
+      if (allWillBeDone) {
+        updates["allCompleted"] = true;
+      }
+
+      try {
+        await rootRef.update(updates);
+        showToast(allWillBeDone ? "Všechna výdejní místa vyřízena!" : "Výdejní místo označeno jako vyřízené.");
+      } catch (err) {
+        console.error(err);
+        showToast("Chyba při ukládání stavu místa.", true);
+      }
+    }
+
+    // Spuštění aplikace
+    initDatabaseAndListen();
+  </script>
+</body>
+</html>
